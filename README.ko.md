@@ -1,6 +1,6 @@
 # cad2swmm
 
-[English](README.md) | [中文](README.zh.md) | **한국어** | [日本語](README.ja.md)
+[English](README.md) | [中文](README.zh.md) | [繁體中文](README.zh-TW.md) | **한국어** | [日本語](README.ja.md)
 
 저는 건축 배수 설계를 하는 사람입니다. 프로젝트가 끝날 때마다 늘 같은
 작업이 남습니다. CAD 도면은 다 그렸는데, SWMM을 열고 맨홀, 파이프, 관경,
