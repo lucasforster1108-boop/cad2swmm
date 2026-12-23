@@ -42,6 +42,7 @@ License: MIT
 """
 
 import argparse
+import math
 import re
 import sys
 from dataclasses import dataclass
@@ -236,6 +237,10 @@ def main(argv=None):
     ap.add_argument("--tank-init-level", type=float, default=2.0, help="metres, for TYPE=TANK nodes")
     ap.add_argument("--tank-max-level", type=float, default=5.0, help="metres, for TYPE=TANK nodes")
     args = ap.parse_args(argv)
+    if not math.isfinite(args.scale) or args.scale <= 0:
+        ap.error("--scale must be finite and positive")
+    if not math.isfinite(args.snap) or args.snap < 0:
+        ap.error("--snap must be finite and nonnegative")
     args.output = args.output or args.input.rsplit(".", 1)[0] + ".inp"
 
     try:
