@@ -56,7 +56,8 @@ def first_float(*vals):
 
 def layer_match(layer, wanted):
     layer = (layer or "").upper()
-    return any(w.upper() in layer or layer in w.upper() for w in wanted)
+    names = (w.strip().upper() for w in wanted)
+    return any(w in layer or layer in w for w in names if w)
 
 
 def collect_texts(msp):
@@ -136,7 +137,7 @@ def nearest_node(nodes, p, tol):
     best, bestd = None, tol
     for n in nodes:
         d = dist(p, (n.x, n.y))
-        if d < bestd:
+        if d < bestd or (best is None and d == bestd):
             best, bestd = n, d
     return best
 
@@ -157,7 +158,7 @@ def build_links(msp, pipe_layers, nodes, add_node, snap, scale, prefix, warnings
                             f"--snap; auto node {n.name} created")
         return n
 
-    def add_segment(p, q):
+    def add_segment(p, q, bulge=0.0):
         if dist(p, q) < 1e-9:
             return
         a, b = node_at(p), node_at(q)
@@ -166,6 +167,11 @@ def build_links(msp, pipe_layers, nodes, add_node, snap, scale, prefix, warnings
             return
         length = dist(p, q) * scale
         mid = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+        if bulge:
+            # DXF bulge = tan(signed sweep / 4). Use the arc midpoint for DN matching.
+            dx, dy = q[0] - p[0], q[1] - p[1]
+            length *= (1 + bulge * bulge) * math.atan(bulge) / bulge
+            mid = (mid[0] + dy * bulge / 2, mid[1] - dx * bulge / 2)
         links.append(Link(f"{prefix}{len(links) + 1}", a, b, length, None, mid))
 
     for e in msp:
@@ -175,12 +181,19 @@ def build_links(msp, pipe_layers, nodes, add_node, snap, scale, prefix, warnings
         if t == "LINE":
             add_segment((e.dxf.start.x, e.dxf.start.y), (e.dxf.end.x, e.dxf.end.y))
         elif t in ("LWPOLYLINE", "POLYLINE"):
-            pts = [(v[0], v[1]) for v in e.get_points()] if t == "LWPOLYLINE" \
-                else [(v.dxf.location.x, v.dxf.location.y) for v in e.vertices]
-            if e.closed and len(pts) > 2:
+            if t == "LWPOLYLINE":
+                pts = list(e.get_points("xyb"))
+            else:
+                if not (e.is_2d_polyline or e.is_3d_polyline):
+                    warnings.append(f"skipped non-pipe mesh on layer {e.dxf.layer}")
+                    continue
+                pts = [(v.dxf.location.x, v.dxf.location.y,
+                        v.dxf.get("bulge", 0.0) if e.is_2d_polyline else 0.0)
+                       for v in e.vertices]
+            if e.is_closed and len(pts) > 1:
                 pts.append(pts[0])
             for p, q in zip(pts, pts[1:]):
-                add_segment(p, q)
+                add_segment(p, q, p[2])
     return links
 
 

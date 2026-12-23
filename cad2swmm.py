@@ -42,6 +42,7 @@ License: MIT
 """
 
 import argparse
+import math
 import os
 import re
 import shutil
@@ -343,6 +344,10 @@ def main(argv=None):
                     help="directory for pipeline products (.inp unless -o points elsewhere, plus .rpt and the report)")
     ap.add_argument("--report-output", default=None, help="explicit path for the check report .md")
     args = ap.parse_args(argv)
+    if not math.isfinite(args.scale) or args.scale <= 0:
+        ap.error("--scale must be finite and positive")
+    if not math.isfinite(args.snap) or args.snap < 0:
+        ap.error("--snap must be finite and nonnegative")
     if args.pipeline:
         args.run = args.report = True
     ext = os.path.splitext(args.input)[1].lower()

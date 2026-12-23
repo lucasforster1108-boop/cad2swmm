@@ -1,14 +1,17 @@
 ---
 name: cad2swmm
-description: Convert a CAD drainage network drawing (DXF) into a runnable EPA SWMM model (.inp). Use when the user has a CAD/DWG drainage or sewer layout and wants a SWMM model, a hydraulic simulation, or asks "turn this drawing into SWMM / 把这张 CAD 图转成 SWMM 模型". Bridges the gap every GIS-based SWMM tool leaves open: engineers draw in CAD, not GIS.
+description: Convert CAD DXF drainage networks to EPA SWMM or water supply networks to EPANET INP files. Use for CAD 给排水建模、排水管网转 SWMM、给水管网转 EPANET and SWMM report generation. Export DWG to DXF first.
 ---
 
-# cad2swmm — CAD 图纸 → SWMM 模型
+# CAD 给排水管网建模
 
-把工程师真正画图的格式（CAD/DXF）转成 EPA SWMM 能直接打开运行的模型文件（.inp）。
-现有 SWMM 工作流工具只吃 GIS 数据，本技能补的就是 CAD 入口这一步。
+先确认是排水还是给水。两个转换器都生成 .inp 文件，建议分别用 drainage.inp 和 supply.inp，避免同名覆盖。运行前检查输出路径，不覆盖原图和已有成果。
 
-## 工作流
+- 图纸坐标以米为单位时用 `--scale 1`，毫米用 `--scale 0.001`。吸附距离 `--snap` 始终使用图纸单位，0 表示仅匹配重合点。例如 0.2 米在毫米图中应填 200。
+- 支持普通 XY 平面多段线的圆弧长度和弧中点标注匹配。输出模型按端点连接，不保留弧形显示。三维线只计算平面投影，特殊坐标系需先核查。
+- 给水图使用 `python cad2epanet.py supply.dxf -o supply.inp`，用 `--node-layers`、`--pipe-layers` 指定图层，核对水源、水头、节点标高和用水量。可用 `--reservoir` 指定水源节点。交付时附节点数、管数、总长、总需求和全部警告。以下排水参数仅用于 SWMM。
+
+## 排水工作流
 
 1. **先看图层**：确认节点图层（检查井块/点/圆）和管线图层（LINE/LWPOLYLINE）的名字。
    图层名与默认值（MANHOLE/检查井、PIPE/管线 等）对不上时，用 `--node-layers` / `--pipe-layers` 指定，不要改图。
@@ -18,8 +21,7 @@ description: Convert a CAD drainage network drawing (DXF) into a runnable EPA SW
    需要冒烟测试时加 `--design-flow 50`（在最高点节点加 50 L/s 恒定入流）。
 4. **读警告再交付**：脚本会逐条报告用默认值顶替的地方（未找到管径标注的管、未找到标高的井、端点无井自动建的节点）。
    **这些警告必须原样转告用户**，并指出在图上对应哪个位置——这是模型可信度的一部分，禁止吞掉。
-5. **有条件时实跑验证**：`pip install pyswmm` 后运行 `python tests/run_swmm.py` 模式：
-   用引擎打开生成的 .inp 跑一遍，确认无 ERROR、出水口有流量，再交付。
+5. **验证**：需要实跑时安装 pyswmm，在转换命令中加 `--run`。需要同时生成中文核查报告时用 `--pipeline`。检查运行错误和流量结果，确认入流条件后再解释出流。仅生成文件时注明未做水力模拟。
 
 ## 输入约定（脚本自动识别）
 
